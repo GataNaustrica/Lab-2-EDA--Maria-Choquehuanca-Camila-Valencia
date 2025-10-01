@@ -1,0 +1,356 @@
+import java.util.ArrayList;
+import java.util.LinkedList;
+import java.util.List;
+import java.util.NoSuchElementException;
+import java.util.Queue;
+import java.util.Random;
+import java.util.Stack;
+
+
+// Implementación de una cola FIFO usando una lista enlazada
+
+// Implementación de una cola FIFO usando una lista enlazada
+class FIFO<T> {
+    // Nodo interno de la lista enlazada
+    private static class Node<T> {
+        T value; Node<T> next;                 // dato y enlace al siguiente
+        Node(T value)                        // constructor: guarda el valor, next parte en null
+        {
+            this.value = value;
+             this.next = null; }
+    }
+    private Node<T> head, tail;         // punteros a primero (head) y último (tail)
+
+    public FIFO() {              // cola inicialmente vacía: ambos punteros en null
+    this.head = null; 
+    this.tail = null; 
+    }
+
+    public boolean add(T value) {              // encola al final en O(1)
+        Node<T> newNode = new Node<>(value);   // crea nodo
+        if (tail == null) {                    // caso cola vacía: head y tail apuntan al nuevo
+          head = newNode; tail = newNode;
+          } 
+        else {                                 // caso normal: enlaza al final y mueve tail
+        tail.next = newNode; tail = newNode; 
+        }
+        return true;                           // siempre “acepta” el elemento
+    }
+
+    public T poll() {                          // desencola desde el frente en O(1)
+        if (head == null) throw new NoSuchElementException("La cola está vacía"); // vacío -> error
+        T value = head.value;                  // guarda el dato del primero
+        head = head.next;                      // avanza head al siguiente
+        if (head == null) tail = null;         // si quedó vacía, tail también a null
+        return value;                          // retorna el dato removido
+    }
+
+    public T peek() {       // mira el frente sin remover
+        if (head == null) throw new NoSuchElementException("La cola está vacía");
+        return head.value;
+    }
+
+    public boolean isEmpty() {    // true si no hay elementos
+    return head == null; }
+}
+
+// Implementación de una pila (stack) usando una lista enlazada
+
+class PilaEnlazada<T> {
+    // Nodo interno (dato + enlace al de abajo)
+    private static class Nodo<E> {
+        E dato; Nodo<E> sig;
+        Nodo(E dato, Nodo<E> sig) {
+        this.dato = dato;
+        this.sig = sig; }
+    }
+    private Nodo<T> tope;       // puntero al último insertado (top)
+
+    public PilaEnlazada() {
+      this.tope = null; }            // pila vacía
+
+    public void push(T valor) {              // apila en O(1)
+      this.tope = new Nodo<>(valor, tope);   // nuevo nodo apunta al antiguo tope
+        }
+
+    public T pop() {            // desapila en O(1)
+        if (isEmpty()) throw new NoSuchElementException("La pila está vacía");
+        T val = tope.dato;                // toma el dato del tope
+        tope = tope.sig;                  // “baja” el tope
+        return val;                       // retorna el elemento
+    }
+
+    public T peek() {                           // mira el tope sin sacar
+        if (isEmpty()) throw new NoSuchElementException("La pila está vacía");
+        return tope.dato;
+    }
+
+    public boolean isEmpty() {                  // true si no hay nodos
+      return this.tope == null; 
+      }
+
+    public int size() {                         // cuenta nodos linealmente (solo para métricas)
+        int i = 0;
+        Nodo<T> temp = this.tope;
+        while (temp != null) { i++; temp = temp.sig; }
+        return i;
+    }
+
+    public String toString() {                  // imprime la pila desde el tope hacia abajo
+        StringBuilder sb = new StringBuilder("[");
+        Nodo<T> p = this.tope;
+        while (p != null) {
+            sb.append(p.dato.toString());
+            if (p.sig != null) sb.append(", ");
+            p = p.sig;
+        }
+        sb.append("] (tope)");
+        return sb.toString();
+    }
+}
+
+
+// Clase que representa una alerta con un nombre y una probabilidad de fallo
+
+class Alerta {
+    private String nombre;                      // solo para identificar
+    private double probfallo;                   // probabilidad de fallar por paso
+
+    public Alerta(String nombre, double probfallo, int maxCascadas) {
+        this.nombre = nombre;                   // guarda campos (maxCascadas no se usa, pero no afecta)
+        this.probfallo = probfallo;
+    }
+
+    public String getNombre()
+     {
+         return this.nombre;                    // getter simple
+    }
+
+    public String toString() 
+     {
+         return this.nombre;                    // representación textual
+         }
+    
+    public boolean procesarLlamada(Random rng, PilaEnlazada<Alerta> pila, int limite) {
+        // Caso 1: se alcanzó el límite de profundidad -> éxito
+        if (pila.size() >= limite) {
+            return true; // Éxito: se alcanzó el límite
+        }
+        // Caso 2: ocurre un fallo aleatorio según probfallo -> termina en fallo
+        if (rng.nextDouble() < this.probfallo) {
+            return false; // Fallo: la probabilidad se cumplió
+        }
+        
+        // Caso 3: continúa la cascada. Crea una “hija”, la apila y sigue recursivamente
+        String nuevoNombre = "Cascada_" + pila.size(); // nombre solo informativo
+        Alerta nuevaAlerta = new Alerta(nuevoNombre, this.probfallo, limite);
+        pila.push(nuevaAlerta);                          // traza de profundidad
+        return nuevaAlerta.procesarLlamada(rng, pila, limite); // llamada recursiva
+    }
+}
+
+
+
+
+// CLASE PRINCIPAL QUE EJECUTA LOS EXPERIMENTOS 
+
+
+public class yeah {
+
+    // --- Hiperparámetros para los experimentos ---
+    static final long SEMILLA = 42L;                // semilla fija para repetir resultados
+
+    public static void ejecutarExperimento1y2() {
+        // Parámetros fijos para Exp 1 y 2
+        final double umbralDeFalla = 0.1;           // prob. asociada a cada Alerta creada (no se usa en push/pop)
+        final int maxComunidades = 100;             // parámetro que no se usa internamente en Alerta
+
+        System.out.println("--- Experimento 1: Rendimiento de Pila (Stack) ---");
+        System.out.printf("%-6s | %-20s | %-20s%n", "n", "PilaEnlazada (ns)", "Stack de Java (ns)");
+        System.out.println("-------------------------------------------------------");
+        for (int i = 1; i <= 10; i++) {             // n = 10,20,...,100
+            int n = 10 * i;
+            long tiempoPilaEnlazada = medirPilaEnlazada(n, SEMILLA, umbralDeFalla, maxComunidades); // mide push n + pop n/2
+            long tiempoStackJava = medirStackJava(n, SEMILLA, umbralDeFalla, maxComunidades);       // idem con java.util.Stack
+            System.out.printf("%-6d | %-20d | %-20d%n", n, tiempoPilaEnlazada, tiempoStackJava);     // imprime fila
+        }
+
+        System.out.println("\n--- Experimento 2: Rendimiento de Cola (Queue) ---");
+        System.out.printf("%-6s | %-20s | %-20s%n", "n", "FIFO (ns)", "Queue de Java (ns)");
+        System.out.println("-------------------------------------------------------");
+        for (int i = 1; i <= 10; i++) {             // n = 10,20,...,100
+            int n = 10 * i;
+            long tiempoFIFO = medirFIFO(n, SEMILLA, umbralDeFalla, maxComunidades);     // encola n + desencola n/2 (propia)
+            long tiempoQueueJava = medirQueueJava(n, SEMILLA, umbralDeFalla, maxComunidades); // idem con LinkedList como Queue
+            System.out.printf("%-6d | %-20d | %-20d%n", n, tiempoFIFO, tiempoQueueJava);
+        }
+    }
+    
+    /**
+     * Ejecuta el experimento 3 (Simulación) en sus dos partes.
+     */
+   
+    public static void ejecutarExperimento3() {
+        System.out.println("\n--- Experimento 3: Simulación de Cascada de Alertas ---");
+        
+        // --- Parte 1: Impacto de la Profundidad (limiteRecursion) ---
+        System.out.println("\nParte 1: Variando el límite de recursión (probFallo = 10%)");
+        int nAlertasParte1 = 10000;                 // cantidad de alertas iniciales a procesar
+        double probFalloParte1 = 0.10;              // probabilidad de fallo por paso
+        int[] limites = {5, 10, 15, 50};            // límites de profundidad a evaluar
+        
+        System.out.printf("%-8s | %-10s | %-12s | %-12s%n", "Límite", "Exitosas", "Tasa Éxito(%)", "Tiempo (ms)");
+        System.out.println("---------------------------------------------------");
+        for (int lim : limites) {
+            simular(nAlertasParte1, probFalloParte1, SEMILLA, lim, false); // false => formato de salida de Parte 1
+        }
+
+        // Parte 2: Impacto de la Fiabilidad (probFallo) 
+
+        System.out.println("\nParte 2: Variando la probabilidad de fallo (límite = 20)");
+        int nAlertasParte2 = 10000;
+        int limiteFijo = 20;                         // límite fijo
+        double[] probs = {0.01, 0.05, 0.10, 0.30};   // 1%, 5%, 10%, 30%
+        
+        System.out.printf("%-10s | %-12s | %-12s | %-22s%n", "ProbFallo", "Tasa Éxito(%)", "Tiempo (ms)", "Profundidad Fallo Avg");
+        System.out.println("---------------------------------------------------------------------");
+        for (double p : probs) {
+            simular(nAlertasParte2, p, SEMILLA, limiteFijo, true); // true => formato de salida de Parte 2
+        }
+    }
+    
+    /**
+     * Lógica central de la simulación para el Experimento 3.
+     * Crea una cola con nAlertas, y procesa cada una con una pila local y recursión.
+     */
+    static void simular(int nAlertas, double prob, long semilla, int limite, boolean esParte2) {
+        List<Alerta> base = generarAlertas(nAlertas, semilla, prob, limite); // fabrica lista base de alertas
+        Random rng = new Random(semilla);              // RNG con semilla fija para reproducibilidad
+        FIFO<Alerta> cola = new FIFO<>();             // agenda de atención (orden de llegada)
+        for (Alerta a : base) cola.add(a);            // encola todas las alertas iniciales
+
+        long ini = System.nanoTime();                 // cronómetro
+        int exitos = 0;                                // cuenta cuántas completan hasta el límite
+
+        int fallos = 0;                                // métricas extra (solo Parte 2 impresas)
+        long sumaDeProfundidades = 0;                  // suma de profundidad cuando falla
+        
+        while (!cola.isEmpty()) {                      // procesa hasta vaciar la cola
+            Alerta alertaActual = cola.poll();        // toma siguiente alerta
+            PilaEnlazada<Alerta> pilaActual = new PilaEnlazada<>(); // traza para esta alerta
+            pilaActual.push(alertaActual);            // arranca con profundidad 1
+            boolean ok = alertaActual.procesarLlamada(rng, pilaActual, limite); // corre la cascada
+            
+            if (ok) {
+                exitos++;                              // llegó al límite sin fallar
+            } else {
+                fallos++;                              // falló: registra profundidad alcanzada
+                sumaDeProfundidades += pilaActual.size();
+            }
+        }
+        long fin = System.nanoTime();
+
+        double tasaExito = 100.0 * exitos / nAlertas; // porcentaje de éxito
+        double tms = nsAMs(fin - ini);                 // tiempo total en milisegundos
+        
+        double profPromedioFallo = (fallos == 0) ? 0 : (double) sumaDeProfundidades / fallos; // promedio profundidad
+
+        if (!esParte2) {                               // impresión Parte 1
+            System.out.printf("%-8d | %-10d | %-12.2f | %-12.3f%n", limite, exitos, tasaExito, tms);
+        } else {                                       // impresión Parte 2
+            System.out.printf("%-10.2f | %-12.2f | %-12.3f | %-22.2f%n", prob, tasaExito, tms, profPromedioFallo);
+        }
+    }
+    
+    // MÉTODOS DE MEDICIÓN (Experimentos 1 y 2) 
+
+    static long medirPilaEnlazada(int n, long semilla, double umbral, int maxC) {
+        PilaEnlazada<Alerta> pila = new PilaEnlazada<>(); // pila propia
+        
+        long ini = System.nanoTime();                // comienza cronómetro
+        for (int i = 1; i <= n; i++) {               // inserta n alertas
+            String nombre = "Alerta_" + i;
+            Alerta anew = new Alerta(nombre, umbral, maxC); 
+            pila.push(anew);
+        }
+        int extraer = n / 2;                         // define cuántas sacar
+        for (int i = 0; i < extraer; i++) pila.pop();// saca n/2 elementos
+        long fin = System.nanoTime();                // fin de cronómetro
+        return fin - ini;                            // tiempo total en ns
+    }
+
+    static long medirStackJava(int n, long semilla, double umbral, int maxC) {
+        Stack<Alerta> st = new Stack<>();           // usa java.util.Stack
+      
+        long ini = System.nanoTime();
+        for (int i = 1; i <= n; i++) {               // push n elementos
+            String nombre = "Alerta_" + i;
+            st.push(new Alerta(nombre, umbral, maxC));
+        }
+        int extraer = n / 2;
+        for (int i = 0; i < extraer; i++) st.pop();  // pop n/2
+        long fin = System.nanoTime();
+        return fin - ini;
+    }
+    
+    static long medirFIFO(int n, long semilla, double umbral, int maxC) {
+        FIFO<Alerta> q = new FIFO<>();              // cola propia
+       
+        long ini = System.nanoTime();
+        for (int i = 1; i <= n; i++) {               // encola n
+            String nombre = "Alerta_" + i;
+            q.add(new Alerta(nombre, umbral, maxC));
+        }
+        int extraer = n / 2;
+        for (int i = 0; i < extraer; i++) q.poll();  // desencola n/2
+        long fin = System.nanoTime();
+        return fin - ini;
+    }
+
+    static long medirQueueJava(int n, long semilla, double umbral, int maxC) {
+        Queue<Alerta> q = new LinkedList<>();       // usa LinkedList como Queue
+        
+        long ini = System.nanoTime();
+        for (int i = 1; i <= n; i++) {               // add n
+            String nombre = "Alerta_" + i;
+            q.add(new Alerta(nombre, umbral, maxC));
+        }
+        int extraer = n / 2;
+        for (int i = 0; i < extraer; i++) q.poll();  // poll n/2
+        long fin = System.nanoTime();
+        return fin - ini;
+    }
+
+    //  UTILITARIOS 
+  
+    static List<Alerta> generarAlertas(int cantidad, long semilla, double prob, int maxC) {
+        ArrayList<Alerta> lista = new ArrayList<>(cantidad); // pre-reserva capacidad
+       
+        for (int i = 1; i <= cantidad; i++) {       // crea “cantidad” alertas base
+            String nombre = "AlertaBase_" + i;
+            lista.add(new Alerta(nombre, prob, maxC));
+        }
+        return lista;                                // devuelve la lista
+    }
+
+    static double nsAMs(long ns) {                   // conversión práctica para imprimir ms
+        return ns / 1_000_000.0;
+    }
+
+    //  MAIN 
+
+    public static void main(String[] args) {
+        System.out.println("INICIANDO EXPERIMENTOS...");
+        System.out.println("========================================\n");
+
+        // --- Ejecución de Experimentos 1 y 2 ---
+        ejecutarExperimento1y2();                    // mide pilas y colas (propias vs Java)
+
+        // --- Ejecución de Experimento 3 ---
+        ejecutarExperimento3();                      // corre simulación Parte 1 y Parte 2
+        
+        System.out.println("========================================");
+        System.out.println("TODOS LOS EXPERIMENTOS HAN FINALIZADO."); // marca fin
+    }
+}
+
